@@ -536,7 +536,7 @@ bool MacintoshMangleContextImpl::PrintType(QualType T, const ASTContext &Ctx,
       Out << "Ul";
       return true;
     case BuiltinType::ULongLong:
-      Out << "Uq";
+      Out << "Ux";
       return true;
     case BuiltinType::Char_S:
     case BuiltinType::Char_U:
