@@ -1564,7 +1564,7 @@ llvm::Value *ItaniumCXXABI::EmitMemberPointerIsNotNull(
   // In Macintosh, a member function pointer is not null if at least one field
   // is not zero.
   if (UseMacintoshMethodPtrABI) {
-    llvm::Value *Zero = llvm::ConstantInt::get(MemPtr->getType(), 0);
+    llvm::Value *Zero = llvm::ConstantInt::get(CGM.PtrDiffTy, 0);
     llvm::Value *Adj = Builder.CreateExtractValue(MemPtr, 0, "memptr.adj");
     llvm::Value *VTableOffset =
         Builder.CreateExtractValue(MemPtr, 1, "memptr.vtoffs");
