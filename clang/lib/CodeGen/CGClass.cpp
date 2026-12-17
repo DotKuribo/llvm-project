@@ -1565,17 +1565,9 @@ void CodeGenFunction::EmitDestructorBody(FunctionArgList &Args) {
     if (ClassDecl->isUnion())
       return;
 
-    // The complete-destructor phase just destructs all the virtual bases.
-    // We push them in the forward order so that they'll be popped in
-    // the reverse order.
-    for (const auto &Base : ClassDecl->bases()) {
-      auto *BaseClassDecl =
-          Base.getType()->castAsCXXRecordDecl();
-
-
-      CallBaseDtor BaseCall(BaseClassDecl, false);
-      BaseCall.Emit(*this, /*flags*/{});
-    }
+    // Destroy the members and the non-virtual bases after the body, in
+    // reverse order of construction.
+    EnterDtorCleanups(Dtor, Dtor_Base);
 
     // emit the dtor body
 
@@ -1625,6 +1617,8 @@ void CodeGenFunction::EmitDestructorBody(FunctionArgList &Args) {
           Base.getType()->castAsCXXRecordDecl();
 
 
+      if (BaseClassDecl->hasTrivialDestructor())
+        continue;
       CallBaseDtor BaseCall(BaseClassDecl, true);
       BaseCall.Emit(*this, /*flags*/{});
     }
@@ -2105,18 +2099,20 @@ void CodeGenFunction::EnterDtorCleanups(const CXXDestructorDecl *DD,
 
   // The deleting-destructor phase just needs to call the appropriate
   // operator delete that Sema picked up.
-  if (getContext().getTargetInfo().getCXXABI() == TargetCXXABI::CodeWarrior) {
-    if (DtorType == Dtor_Deleting) {
-      assert(DD->getOperatorDelete() &&
-            "operator delete missing - EnterDtorCleanups");
-      if (DD->getOperatorDelete()->isDestroyingOperatorDelete())
-        EmitConditionalDtorDeleteCall(*this, CXXStructorImplicitParamValue,
-                                      /*ReturnAfterDelete*/ true);
-      else
-        EHStack.pushCleanup<CallDtorDeleteConditional>(
-            NormalAndEHCleanup, CXXStructorImplicitParamValue);
-    }
+  if (getContext().getTargetInfo().getCXXABI() == TargetCXXABI::CodeWarrior &&
+      DtorType == Dtor_Deleting) {
+    assert(DD->getOperatorDelete() &&
+           "operator delete missing - EnterDtorCleanups");
+    if (DD->getOperatorDelete()->isDestroyingOperatorDelete())
+      EmitConditionalDtorDeleteCall(*this, CXXStructorImplicitParamValue,
+                                    /*ReturnAfterDelete*/ true);
+    else
+      EHStack.pushCleanup<CallDtorDeleteConditional>(
+          NormalAndEHCleanup, CXXStructorImplicitParamValue);
     return;
+  } else if (getContext().getTargetInfo().getCXXABI() ==
+             TargetCXXABI::CodeWarrior) {
+    // Fall through to destroy the members and non-virtual bases.
   } else {
     if (DtorType == Dtor_Deleting) {
       assert(DD->getOperatorDelete() &&

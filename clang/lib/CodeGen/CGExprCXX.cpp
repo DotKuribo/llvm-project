@@ -1982,8 +1982,7 @@ static bool EmitObjectDelete(CodeGenFunction &CGF, const CXXDeleteExpr *DE,
   // destructor is virtual, we'll just emit the vcall and return.
   CXXDestructorDecl *Dtor = nullptr;
   if (const auto *RD = ElementType->getAsCXXRecordDecl()) {
-    if (RD->hasDefinition() &&
-        (!RD->hasTrivialDestructor() || isCodeWarriorABI)) {
+    if (RD->hasDefinition() && !RD->hasTrivialDestructor()) {
       Dtor = RD->getDestructor();
 
       if (Dtor->isVirtual()) {
@@ -1999,7 +1998,7 @@ static bool EmitObjectDelete(CodeGenFunction &CGF, const CXXDeleteExpr *DE,
     }
   }
 
-  if (isCodeWarriorABI) {
+  if (isCodeWarriorABI && Dtor) {
     if (Dtor) {
       CGF.EmitCXXDestructorCall(Dtor, Dtor_Deleting,
                                 /*ForVirtualBase=*/false,
